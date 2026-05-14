@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Primeira Stack com AWS CloudFormation - DIO Lab
+  Provisiona um bucket S3 e uma instância EC2 básica.
+
+Parameters:
+  NomeAmbiente:
+    Type: String
+    Default: dev
+    AllowedValues: [dev, staging, prod]
+    Description: Ambiente de deploy
+
+  TipoInstancia:
+    Type: String
+    Default: t2.micro
+    AllowedValues: [t2.micro, t2.small, t3.micro]
+    Description: Tipo da instância EC2
+
+  ImagemAMI:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/amzn2-ami-hvm-x86_64-gp2
+    Description: AMI do Amazon Linux 2 (resolvida via SSM Parameter Store)
+
+Resources:
+  BucketArtifatos:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "dio-lab-${NomeAmbiente}-${AWS::AccountId}"
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: Projeto
+          Value: DIO-CloudFormation-Lab
+        - Key: Ambiente
+          Value: !Ref NomeAmbiente
+
+  GrupoSegurancaEC2:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group para a instancia de laboratorio
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Projeto
+          Value: DIO-CloudFormation-Lab
+
+  InstanciaLab:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: !Ref TipoInstancia
+      ImageId: !Ref ImagemAMI
+      SecurityGroups:
+        - !Ref GrupoSegurancaEC2
+      Tags:
+        - Key: Name
+          Value: !Sub "dio-lab-${NomeAmbiente}"
+        - Key: Projeto
+          Value: DIO-CloudFormation-Lab
+
+Outputs:
+  NomeBucket:
+    Description: Nome do bucket S3 criado
+    Value: !Ref BucketArtifatos
+    Export:
+      Name: !Sub "${AWS::StackName}-Bucket"
+
+  IdInstancia:
+    Description: ID da instancia EC2
+    Value: !Ref InstanciaLab
+
+  IPPublicoInstancia:
+    Description: IP publico da instancia EC2
+    Value: !GetAtt InstanciaLab.PublicIp
